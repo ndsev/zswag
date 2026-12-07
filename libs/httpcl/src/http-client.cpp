@@ -101,6 +101,7 @@ struct Transfer
     httpcl::Config config;
     bool sslCertStrict = false;
     bool followRedirects = true;
+    bool decodeContent = true;
     time_t timeoutSecs = 60;
 
     CURL* easy = nullptr;
@@ -163,7 +164,10 @@ void configureEasyHandle(Transfer& transfer)
     curl_easy_setopt(transfer.easy, CURLOPT_ERRORBUFFER, transfer.errorBuffer);
     curl_easy_setopt(transfer.easy, CURLOPT_PRIVATE, &transfer);
     curl_easy_setopt(transfer.easy, CURLOPT_FOLLOWLOCATION, transfer.followRedirects ? 1L : 0L);
-    curl_easy_setopt(transfer.easy, CURLOPT_ACCEPT_ENCODING, "");
+    if (transfer.decodeContent)
+        curl_easy_setopt(transfer.easy, CURLOPT_ACCEPT_ENCODING, "");
+    else
+        curl_easy_setopt(transfer.easy, CURLOPT_HTTP_CONTENT_DECODING, 0L);
     curl_easy_setopt(transfer.easy, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2TLS);
     curl_easy_setopt(transfer.easy, CURLOPT_PIPEWAIT, 1L);
     curl_easy_setopt(transfer.easy, CURLOPT_NOSIGNAL, 1L);
@@ -383,7 +387,8 @@ CurlHttpClient::CurlHttpClient() : CurlHttpClient(Options{})
 }
 
 CurlHttpClient::CurlHttpClient(Options options)
-    : sslCertStrict_(options.requireTlsVerification), followRedirects_(options.followRedirects)
+    : sslCertStrict_(options.requireTlsVerification), followRedirects_(options.followRedirects),
+      decodeContent_(options.decodeContent)
 {
     ensureCurlGlobalInit();
 
@@ -416,6 +421,7 @@ Result CurlHttpClient::request(const char* method,
     transfer->timeoutSecs = timeoutSecs_;
     transfer->sslCertStrict = sslCertStrict_;
     transfer->followRedirects = followRedirects_;
+    transfer->decodeContent = decodeContent_;
     return impl_->enqueue(std::move(transfer));
 }
 

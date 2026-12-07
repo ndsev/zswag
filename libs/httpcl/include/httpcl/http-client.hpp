@@ -78,6 +78,8 @@ public:
         bool followRedirects = true;
         /** Require TLS verification even when HTTP_SSL_STRICT is unset. */
         bool requireTlsVerification = false;
+        /** Disable libcurl content decoding when the caller handles it. */
+        bool decodeContent = true;
     };
 
     /**
@@ -115,6 +117,7 @@ private:
     time_t timeoutSecs_ = 60;
     bool sslCertStrict_ = false;
     bool followRedirects_ = true;
+    bool decodeContent_ = true;
     std::unique_ptr<Impl> impl_;
 };
 
