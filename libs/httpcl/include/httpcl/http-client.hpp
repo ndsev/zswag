@@ -72,11 +72,22 @@ public:
 class CurlHttpClient : public IHttpClient
 {
 public:
+    struct Options
+    {
+        /** Disable to prevent scoped request headers from following redirects. */
+        bool followRedirects = true;
+        /** Require TLS verification even when HTTP_SSL_STRICT is unset. */
+        bool requireTlsVerification = false;
+        /** Disable libcurl content decoding when the caller handles it. */
+        bool decodeContent = true;
+    };
+
     /**
      * Start the worker and read HTTP_TIMEOUT (seconds, default 60) and HTTP_SSL_STRICT.
      * Any non-empty strict flag enables certificate verification, including "0".
      */
     CurlHttpClient();
+    explicit CurlHttpClient(Options options);
     ~CurlHttpClient() override;
 
     Result get(const std::string& uri,
@@ -105,6 +116,8 @@ private:
 
     time_t timeoutSecs_ = 60;
     bool sslCertStrict_ = false;
+    bool followRedirects_ = true;
+    bool decodeContent_ = true;
     std::unique_ptr<Impl> impl_;
 };
 
