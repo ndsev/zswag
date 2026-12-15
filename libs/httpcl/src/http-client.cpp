@@ -100,6 +100,8 @@ struct Transfer
     httpcl::OptionalBodyAndContentType body;
     httpcl::Config config;
     bool sslCertStrict = false;
+    bool followRedirects = true;
+    bool decodeContent = true;
     time_t timeoutSecs = 60;
 
     CURL* easy = nullptr;
@@ -161,8 +163,11 @@ void configureEasyHandle(Transfer& transfer)
     curl_easy_setopt(transfer.easy, CURLOPT_WRITEDATA, &transfer.response);
     curl_easy_setopt(transfer.easy, CURLOPT_ERRORBUFFER, transfer.errorBuffer);
     curl_easy_setopt(transfer.easy, CURLOPT_PRIVATE, &transfer);
-    curl_easy_setopt(transfer.easy, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(transfer.easy, CURLOPT_ACCEPT_ENCODING, "");
+    curl_easy_setopt(transfer.easy, CURLOPT_FOLLOWLOCATION, transfer.followRedirects ? 1L : 0L);
+    if (transfer.decodeContent)
+        curl_easy_setopt(transfer.easy, CURLOPT_ACCEPT_ENCODING, "");
+    else
+        curl_easy_setopt(transfer.easy, CURLOPT_HTTP_CONTENT_DECODING, 0L);
     curl_easy_setopt(transfer.easy, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2TLS);
     curl_easy_setopt(transfer.easy, CURLOPT_PIPEWAIT, 1L);
     curl_easy_setopt(transfer.easy, CURLOPT_NOSIGNAL, 1L);
@@ -377,7 +382,13 @@ struct CurlHttpClient::Impl {
 
 using Result = CurlHttpClient::Result;
 
-CurlHttpClient::CurlHttpClient()
+CurlHttpClient::CurlHttpClient() : CurlHttpClient(Options{})
+{
+}
+
+CurlHttpClient::CurlHttpClient(Options options)
+    : sslCertStrict_(options.requireTlsVerification), followRedirects_(options.followRedirects),
+      decodeContent_(options.decodeContent)
 {
     ensureCurlGlobalInit();
 
@@ -390,7 +401,7 @@ CurlHttpClient::CurlHttpClient()
         }
     }
     if (auto sslStrictFlagStr = std::getenv("HTTP_SSL_STRICT"))
-        sslCertStrict_ = !std::string(sslStrictFlagStr).empty();
+        sslCertStrict_ |= !std::string(sslStrictFlagStr).empty();
 
     impl_ = std::make_unique<Impl>();
 }
@@ -409,6 +420,8 @@ Result CurlHttpClient::request(const char* method,
     transfer->config = config;
     transfer->timeoutSecs = timeoutSecs_;
     transfer->sslCertStrict = sslCertStrict_;
+    transfer->followRedirects = followRedirects_;
+    transfer->decodeContent = decodeContent_;
     return impl_->enqueue(std::move(transfer));
 }
 
